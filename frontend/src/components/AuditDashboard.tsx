@@ -104,7 +104,7 @@ export default function AuditDashboard() {
           fiscalPeriod: 'N/A',
           pageCount,
           uploadedAt: startedAt,
-          uploadedBy: 'sakshitownmanor@gmail.com',
+          uploadedBy: 'amitmohantyxiv@gmail.com',
           checksumSha256: 'pending',
           retentionClass: 'Confidential',
         },
@@ -182,7 +182,7 @@ export default function AuditDashboard() {
               fiscalPeriod: 'N/A',
               pageCount: c.page,
               uploadedAt: new Date().toISOString(),
-              uploadedBy: 'sakshitownmanor@gmail.com',
+              uploadedBy: 'amitmohantyxiv@gmail.com',
               checksumSha256: 'pending',
               retentionClass: 'Confidential',
             })
@@ -258,7 +258,7 @@ export default function AuditDashboard() {
             <ShieldAlert className="h-3 w-3" />
             RESTRICTED ENVIRONMENT — AUDIT TRAIL ACTIVE
           </div>
-          <span className="font-mono text-[10px] text-slate-500">sakshitownmanor@gmail.com</span>
+          <span className="font-mono text-[10px] text-slate-500">amitmohantyxiv@gmail.com</span>
         </div>
       </header>
 
