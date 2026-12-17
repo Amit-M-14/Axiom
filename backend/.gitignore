@@ -1,4 +1,8 @@
+node_modules/
+dist/
+*.tsbuildinfo
 .env
-.env.local
-.env.*.local
-node_modules
+.env.*
+!.env.example
+uploads/*
+!uploads/.gitkeep

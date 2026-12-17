@@ -4,6 +4,7 @@ export interface RawCitation {
   source: string
   page: number
   char_count?: number
+  confidence?: number
   excerpt: string
 }
 
@@ -22,12 +23,26 @@ export interface UploadResponse {
   logs: string[]
 }
 
+interface ApiErrorPayload {
+  error?: string
+  details?: string
+}
+
 async function parseError(res: Response, fallback: string): Promise<string> {
   try {
-    const body = await res.json()
+    const body = (await res.json()) as ApiErrorPayload
     return body.error || body.details || fallback
   } catch {
     return fallback
+  }
+}
+
+export async function checkGatewayHealth(): Promise<boolean> {
+  try {
+    const res = await fetch(`${API_BASE}/health`)
+    return res.ok
+  } catch {
+    return false
   }
 }
 
@@ -43,7 +58,7 @@ export async function uploadDocument(file: File): Promise<UploadResponse> {
   if (!res.ok) {
     throw new Error(await parseError(res, 'Upload failed'))
   }
-  return res.json()
+  return (await res.json()) as UploadResponse
 }
 
 export function getDocumentFileUrl(fileName: string): string {
@@ -60,5 +75,5 @@ export async function queryDocuments(query: string): Promise<QueryResponse> {
   if (!res.ok) {
     throw new Error(await parseError(res, 'Query failed'))
   }
-  return res.json()
+  return (await res.json()) as QueryResponse
 }

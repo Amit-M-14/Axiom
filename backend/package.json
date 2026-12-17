@@ -1,4 +1,8 @@
 {
+  "name": "axiom-backend",
+  "version": "1.0.0",
+  "private": true,
+  "main": "dist/server.js",
   "dependencies": {
     "cors": "^2.8.6",
     "dotenv": "^17.4.2",
@@ -14,6 +18,9 @@
     "typescript": "^7.0.2"
   },
   "scripts": {
-    "dev": "tsx watch src/server.ts"
+    "dev": "tsx watch src/server.ts",
+    "typecheck": "tsc --noEmit",
+    "build": "tsc",
+    "start": "node dist/server.js"
   }
 }

@@ -1,11 +1,14 @@
-.env
-.env.local
-.env.*.local
+__pycache__/
+*.py[cod]
+.venv/
+venv/
 
-# Vector database artifacts
-chroma_db/
-*.sqlite3
-
-# Environment variables
+# Environment Variables & Secrets
 .env
 .env.*
+!.env.example
+
+# Vector Database & Local Filings
+chroma_db/
+*.sqlite3
+*.pdf

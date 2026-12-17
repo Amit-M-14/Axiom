@@ -1,6 +1,8 @@
 # Dependencies
 node_modules/
 dist/
+build/
+*.tsbuildinfo
 npm-debug.log*
 
 # Python & Virtual Environments
@@ -13,14 +15,23 @@ env/
 
 # Environment Variables & Secrets
 .env
-.env.local
-.env.*.local
+.env.*
+!.env.example
+*.pem
+*.key
 
-# Database & Vector DB Artifacts
+# Vector DB, Uploads & Sensitive Financial Filings
 chroma_db/
+engine/chroma_db/
+*.sqlite3
 backend/uploads/*
 !backend/uploads/.gitkeep
+engine/*.pdf
+*.pdf
 
-# System files
+# OS & Editor Artifacts
 .DS_Store
 Thumbs.db
+.vscode/*
+!.vscode/extensions.json
+.idea/

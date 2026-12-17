@@ -7,9 +7,16 @@ yarn-error.log*
 pnpm-debug.log*
 lerna-debug.log*
 
+# Dependencies & Build
 node_modules
 dist
 dist-ssr
+*.tsbuildinfo
+
+# Environment Variables
+.env
+.env.*
+!.env.example
 *.local
 
 # Editor directories and files

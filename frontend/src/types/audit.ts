@@ -14,6 +14,7 @@ export type RetentionClass = 'Public' | 'Confidential' | 'Restricted'
 export interface DocumentMetadata {
   documentId: string
   fileName: string
+  storedFileName?: string
   docType: DocType
   issuer: string
   fiscalYear: number
@@ -37,6 +38,7 @@ export interface Citation {
   citationId: string
   documentId: string
   fileName: string
+  storedFileName?: string
   page: number
   boundingBox: BoundingBox
   excerpt: string
