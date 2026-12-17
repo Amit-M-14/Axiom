@@ -1,7 +1,5 @@
 import AuditDashboard from './components/AuditDashboard'
 
-function App() {
+export default function App() {
   return <AuditDashboard />
 }
-
-export default App

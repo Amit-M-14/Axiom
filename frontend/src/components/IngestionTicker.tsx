@@ -1,76 +1,80 @@
-import { AlertTriangle, CheckCircle2, Loader2 } from 'lucide-react'
+import { AlertCircle, CheckCircle2, Clock } from 'lucide-react'
 import type { IngestionState, IngestionStatus } from '../types/audit'
 
 const STATE_LABEL: Record<IngestionState, string> = {
-  queued: 'QUEUED',
-  parsing: 'PARSING',
-  chunking: 'CHUNKING',
-  embedding: 'EMBEDDING',
-  indexed: 'INDEXED',
-  failed: 'FAILED',
+  queued: 'Queued',
+  parsing: 'Parsing',
+  chunking: 'Chunking',
+  embedding: 'Embedding',
+  indexed: 'Indexed',
+  failed: 'Failed',
 }
 
 function StateIcon({ state }: { state: IngestionState }) {
   if (state === 'indexed') {
-    return <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
+    return <CheckCircle2 className="h-4 w-4 shrink-0 text-success" />
   }
   if (state === 'failed') {
-    return <AlertTriangle className="h-3.5 w-3.5 text-rose-400" />
+    return <AlertCircle className="h-4 w-4 shrink-0 text-danger" />
   }
-  return <Loader2 className="h-3.5 w-3.5 animate-spin text-amber-400" />
+  return <Clock className="h-4 w-4 shrink-0 text-secondary" />
 }
 
-function IngestionPill({ status }: { status: IngestionStatus }) {
+function IngestionRow({ status }: { status: IngestionStatus }) {
   const isFailed = status.state === 'failed'
   const isIndexed = status.state === 'indexed'
 
   return (
-    <div
+    <li
       className={
-        'animate-axiom-scale-in flex shrink-0 items-center gap-2 rounded-lg border px-2.5 py-1 ' +
-        'transition-colors duration-200 ' +
+        'touch-control rounded-[6px] border px-2 py-1.5 ' +
         (isFailed
-          ? 'border-rose-500/30 bg-rose-500/[0.07]'
-          : isIndexed
-            ? 'border-emerald-500/25 bg-emerald-500/[0.06]'
-            : 'border-amber-500/25 bg-amber-500/[0.06]')
+          ? 'border-danger-border bg-danger-bg'
+          : 'border-border bg-page')
       }
       title={status.errorMessage ?? status.fileName}
     >
-      <StateIcon state={status.state} />
-      <span className="max-w-[180px] truncate font-mono text-[11px] text-slate-300">
-        {status.fileName}
-      </span>
-      <span
-        className={
-          'font-mono text-[10px] font-semibold tracking-wider ' +
-          (isFailed ? 'text-rose-400' : isIndexed ? 'text-emerald-400' : 'text-amber-300')
-        }
-      >
-        {STATE_LABEL[status.state]}
-      </span>
-      {isIndexed && status.totalPages > 0 && (
-        <span className="font-mono text-[10px] tabular-nums text-slate-500">
-          {status.totalPages}p
+      <div className="flex h-6 items-center gap-2">
+        <StateIcon state={status.state} />
+        <span className="min-w-0 flex-1 truncate text-[14px] leading-[20px] text-ink">
+          {status.fileName}
         </span>
+        <span
+          className={
+            'shrink-0 text-[12px] leading-[16px] tabular-nums ' +
+            (isFailed
+              ? 'text-danger'
+              : isIndexed
+                ? 'text-success'
+                : 'text-secondary')
+          }
+        >
+          {STATE_LABEL[status.state]}
+        </span>
+      </div>
+      {isFailed && status.errorMessage && (
+        <p className="mt-1 pl-6 text-[12px] leading-[16px] text-danger">
+          {status.errorMessage}
+        </p>
       )}
-    </div>
+    </li>
   )
 }
 
 export default function IngestionTicker({ statuses }: { statuses: IngestionStatus[] }) {
-  if (statuses.length === 0) return null
+  if (statuses.length === 0) {
+    return (
+      <p className="text-[12px] leading-[16px] text-secondary">
+        No active uploads.
+      </p>
+    )
+  }
 
   return (
-    <div className="animate-axiom-fade-in flex items-center gap-2.5 overflow-x-auto border-b border-white/[0.06] bg-slate-950/60 px-5 py-2 backdrop-blur-sm">
-      <span className="shrink-0 font-mono text-[10px] font-medium tracking-widest text-slate-500">
-        PIPELINE
-      </span>
-      <div className="flex items-center gap-2">
-        {statuses.map((status) => (
-          <IngestionPill key={status.documentId} status={status} />
-        ))}
-      </div>
-    </div>
+    <ul className="space-y-1">
+      {statuses.map((status) => (
+        <IngestionRow key={status.documentId} status={status} />
+      ))}
+    </ul>
   )
 }

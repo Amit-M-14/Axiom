@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import type { ChangeEvent, DragEvent } from 'react'
-import { ShieldCheck, UploadCloud } from 'lucide-react'
+import { FileText, Menu, PanelRight, ShieldCheck, Upload, User, X } from 'lucide-react'
 import type {
   AuditMessage,
   Citation,
@@ -8,7 +8,6 @@ import type {
   IngestionStatus,
 } from '../types/audit'
 import {
-  checkGatewayHealth,
   queryDocuments,
   uploadDocument,
   type RawCitation,
@@ -67,26 +66,30 @@ export default function AuditDashboard() {
   const [ingestionStatuses, setIngestionStatuses] = useState<IngestionStatus[]>([])
   const [chunkCount, setChunkCount] = useState(0)
   const [activeCitation, setActiveCitation] = useState<Citation | null>(null)
+  const [selectedDocumentId, setSelectedDocumentId] = useState<string | null>(null)
   const [currentPage, setCurrentPage] = useState<number>(1)
   const [isQuerying, setIsQuerying] = useState(false)
-  const [isDragging, setIsDragging] = useState(false)
-  const [gatewayOnline, setGatewayOnline] = useState<boolean | null>(null)
+  const [isUploadDragOver, setIsUploadDragOver] = useState(false)
+  const [uploadError, setUploadError] = useState<string | null>(null)
+  const [isSidebarOpen, setIsSidebarOpen] = useState(false)
+  const [isSourceOpen, setIsSourceOpen] = useState(false)
   const fileInputRef = useRef<HTMLInputElement | null>(null)
-  const dragDepthRef = useRef(0)
-
-  useEffect(() => {
-    let active = true
-    checkGatewayHealth().then((ok) => {
-      if (active) setGatewayOnline(ok)
-    })
-    return () => {
-      active = false
-    }
-  }, [])
 
   function handleSelectCitation(citation: Citation) {
     setActiveCitation(citation)
+    setSelectedDocumentId(citation.documentId)
     setCurrentPage(citation.page)
+    setIsSourceOpen(true)
+  }
+
+  function handleSelectDocument(doc: DocumentMetadata) {
+    setSelectedDocumentId(doc.documentId)
+    if (activeCitation && activeCitation.documentId !== doc.documentId) {
+      setActiveCitation(null)
+    }
+    setCurrentPage(1)
+    setIsSourceOpen(true)
+    setIsSidebarOpen(false)
   }
 
   function handleUploadClick() {
@@ -94,6 +97,19 @@ export default function AuditDashboard() {
   }
 
   async function ingestFile(file: File) {
+    setUploadError(null)
+
+    const isPdf =
+      file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf')
+    if (!isPdf) {
+      setUploadError('Only PDF filings are supported. Select a .pdf file and try again.')
+      return
+    }
+    if (file.size > 50 * 1024 * 1024) {
+      setUploadError('File exceeds the 50 MB limit. Split the filing or compress the PDF.')
+      return
+    }
+
     const documentId = `doc-${slugify(file.name)}-${Date.now()}`
     const startedAt = new Date().toISOString()
 
@@ -114,25 +130,23 @@ export default function AuditDashboard() {
       const result = await uploadDocument(file)
       const pageCount = extractPageCount(result.logs)
       setChunkCount((prev) => prev + extractChunkCount(result.logs))
-      setGatewayOnline(true)
 
-      setDocuments((prev) => [
-        ...prev,
-        {
-          documentId,
-          fileName: result.filename || file.name,
-          storedFileName: result.storedPath,
-          docType: 'SEC Filing',
-          issuer: 'Uploaded Filing',
-          fiscalYear: new Date().getFullYear(),
-          fiscalPeriod: 'Current',
-          pageCount,
-          uploadedAt: startedAt,
-          uploadedBy: 'Audit Desk',
-          checksumSha256: 'verified',
-          retentionClass: 'Confidential',
-        },
-      ])
+      const newDoc: DocumentMetadata = {
+        documentId,
+        fileName: result.filename || file.name,
+        storedFileName: result.storedPath,
+        docType: 'SEC Filing',
+        issuer: 'Uploaded filing',
+        fiscalYear: new Date().getFullYear(),
+        fiscalPeriod: 'Current',
+        pageCount,
+        uploadedAt: startedAt,
+        uploadedBy: 'Audit desk',
+        checksumSha256: 'verified',
+        retentionClass: 'Confidential',
+      }
+
+      setDocuments((prev) => [...prev, newDoc])
 
       setIngestionStatuses((prev) =>
         prev.map((status) =>
@@ -149,13 +163,18 @@ export default function AuditDashboard() {
         ),
       )
     } catch (error) {
+      const message =
+        error instanceof Error
+          ? `${error.message} Check that the backend and Python engine are running, then retry.`
+          : 'Upload failed. Check that the backend is running on port 5000 and retry.'
+      setUploadError(message)
       setIngestionStatuses((prev) =>
         prev.map((status) =>
           status.documentId === documentId
             ? {
                 ...status,
                 state: 'failed',
-                errorMessage: error instanceof Error ? error.message : 'Upload failed',
+                errorMessage: message,
               }
             : status,
         ),
@@ -170,33 +189,20 @@ export default function AuditDashboard() {
     await ingestFile(file)
   }
 
-  function handleDragEnter(event: DragEvent<HTMLDivElement>) {
+  function handleUploadDragOver(event: DragEvent<HTMLLabelElement>) {
     event.preventDefault()
-    dragDepthRef.current += 1
-    if (event.dataTransfer.types.includes('Files')) {
-      setIsDragging(true)
-    }
+    setIsUploadDragOver(true)
   }
 
-  function handleDragOver(event: DragEvent<HTMLDivElement>) {
+  function handleUploadDragLeave(event: DragEvent<HTMLLabelElement>) {
     event.preventDefault()
+    setIsUploadDragOver(false)
   }
 
-  function handleDragLeave(event: DragEvent<HTMLDivElement>) {
+  async function handleUploadDrop(event: DragEvent<HTMLLabelElement>) {
     event.preventDefault()
-    dragDepthRef.current = Math.max(0, dragDepthRef.current - 1)
-    if (dragDepthRef.current === 0) {
-      setIsDragging(false)
-    }
-  }
-
-  async function handleDrop(event: DragEvent<HTMLDivElement>) {
-    event.preventDefault()
-    dragDepthRef.current = 0
-    setIsDragging(false)
-    const file = Array.from(event.dataTransfer.files).find(
-      (f) => f.type === 'application/pdf' || f.name.toLowerCase().endsWith('.pdf'),
-    )
+    setIsUploadDragOver(false)
+    const file = event.dataTransfer.files?.[0]
     if (file) {
       await ingestFile(file)
     }
@@ -213,7 +219,7 @@ export default function AuditDashboard() {
     const pendingMessage: AuditMessage = {
       id: pendingId,
       role: 'assistant',
-      content: 'Retrieving relevant disclosures and verifying citations…',
+      content: 'Searching indexed filings…',
       timestamp: new Date().toISOString(),
       isStreaming: true,
     }
@@ -223,7 +229,6 @@ export default function AuditDashboard() {
 
     try {
       const result = await queryDocuments(query)
-      setGatewayOnline(true)
       const citations = toCitations(result.citations, documents)
 
       setDocuments((prev) => {
@@ -240,12 +245,12 @@ export default function AuditDashboard() {
               fileName: c.fileName,
               storedFileName: c.storedFileName,
               docType: 'SEC Filing',
-              issuer: 'Indexed Filing',
+              issuer: 'Indexed filing',
               fiscalYear: new Date().getFullYear(),
               fiscalPeriod: 'Current',
               pageCount: c.page,
               uploadedAt: new Date().toISOString(),
-              uploadedBy: 'Audit Desk',
+              uploadedBy: 'Audit desk',
               checksumSha256: 'verified',
               retentionClass: 'Confidential',
             })
@@ -264,18 +269,20 @@ export default function AuditDashboard() {
 
       if (citations[0]) {
         setActiveCitation(citations[0])
+        setSelectedDocumentId(citations[0].documentId)
         setCurrentPage(citations[0].page)
       }
     } catch (error) {
+      const detail =
+        error instanceof Error
+          ? `${error.message} Verify the backend gateway and API key configuration, then run the query again.`
+          : 'Query failed. Verify the backend gateway is running and try again.'
       setMessages((prev) =>
         prev.map((message) =>
           message.id === pendingId
             ? {
                 ...message,
-                content:
-                  error instanceof Error
-                    ? `Query failed: ${error.message}`
-                    : 'Query failed: unknown error',
+                content: detail,
                 isStreaming: false,
               }
             : message,
@@ -286,119 +293,256 @@ export default function AuditDashboard() {
     }
   }
 
+  const activeDocId = activeCitation?.documentId ?? selectedDocumentId
   const selectedDocument =
-    documents.find((doc) => doc.documentId === activeCitation?.documentId) ?? null
+    documents.find((doc) => doc.documentId === activeDocId) ?? null
 
-  return (
-    <div
-      className="relative flex h-screen w-screen flex-col overflow-hidden text-slate-200"
-      onDragEnter={handleDragEnter}
-      onDragOver={handleDragOver}
-      onDragLeave={handleDragLeave}
-      onDrop={handleDrop}
-    >
-      <header className="flex items-center justify-between border-b border-white/[0.07] bg-slate-950/80 px-5 py-2.5 backdrop-blur-md">
-        <div className="flex items-center gap-3">
-          <div className="flex h-7 w-7 items-center justify-center rounded-lg border border-emerald-400/30 bg-emerald-500/15 font-mono text-xs font-bold text-emerald-400 shadow-[0_0_20px_-4px_rgba(16,185,129,0.4)]">
-            A
-          </div>
-          <div>
-            <p className="text-sm font-semibold leading-tight tracking-tight text-slate-100">
-              Axiom
-            </p>
-            <p className="font-mono text-[9px] tracking-widest text-slate-500">
-              FINANCIAL COMPLIANCE RAG ENGINE
-            </p>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-3">
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept="application/pdf"
-            className="hidden"
-            onChange={handleFileChosen}
-          />
+  const sidebarContent = (
+    <div className="flex h-full flex-col justify-between gap-6">
+      <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto">
+        <div className="flex items-center justify-between md:hidden">
+          <span className="text-[16px] leading-[24px] font-semibold text-ink">Filings</span>
           <button
             type="button"
-            onClick={handleUploadClick}
-            className="flex items-center gap-1.5 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-1.5 font-mono text-[10px] font-medium tracking-wide text-emerald-300 transition-all duration-200 ease-out hover:-translate-y-px hover:border-emerald-400/50 hover:bg-emerald-500/20 active:scale-[0.98]"
+            onClick={() => setIsSidebarOpen(false)}
+            className="touch-control inline-flex h-9 items-center gap-2 rounded-[6px] border border-border bg-panel px-[14px] text-[14px] leading-[20px] font-medium text-ink transition-colors duration-150 hover:bg-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+            aria-label="Close filings sidebar"
           >
-            <UploadCloud className="h-3.5 w-3.5" />
-            UPLOAD FILING
+            <X className="h-4 w-4" />
+            Close
           </button>
+        </div>
 
-          <div className="hidden items-center gap-1.5 rounded-lg border border-white/[0.08] bg-white/[0.03] px-2.5 py-1.5 font-mono text-[10px] text-slate-400 sm:flex">
-            <ShieldCheck className="h-3.5 w-3.5 text-emerald-400" />
-            AUDIT TRAIL ACTIVE
-          </div>
-
-          <div
-            className="flex items-center gap-1.5 rounded-lg border border-white/[0.07] bg-slate-900/70 px-2.5 py-1.5 font-mono text-[10px] text-slate-400"
-            title={
-              gatewayOnline === true
-                ? 'API Gateway connected'
-                : gatewayOnline === false
-                  ? 'API Gateway offline'
-                  : 'Checking API Gateway'
+        <section aria-label="Upload filing" className="space-y-2">
+          <label
+            htmlFor="filing-upload-input"
+            onDragOver={handleUploadDragOver}
+            onDragLeave={handleUploadDragLeave}
+            onDrop={handleUploadDrop}
+            className={
+              'touch-control flex h-24 cursor-pointer flex-col items-center justify-center rounded-[6px] border border-dashed p-4 text-center transition-colors duration-150 ' +
+              'focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent ' +
+              (isUploadDragOver
+                ? 'border-secondary bg-subtle'
+                : 'border-border bg-page hover:border-secondary hover:bg-subtle')
             }
           >
-            <span
-              className={
-                'h-1.5 w-1.5 rounded-full transition-colors duration-300 ' +
-                (gatewayOnline === true
-                  ? 'bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.7)]'
-                  : gatewayOnline === false
-                    ? 'bg-rose-400'
-                    : 'bg-slate-500')
-              }
+            <input
+              ref={fileInputRef}
+              id="filing-upload-input"
+              type="file"
+              accept="application/pdf"
+              className="sr-only"
+              onChange={handleFileChosen}
             />
-            {gatewayOnline === true
-              ? 'GATEWAY ONLINE'
-              : gatewayOnline === false
-                ? 'GATEWAY OFFLINE'
-                : 'CONNECTING'}
+            <span className="flex items-center gap-2 text-[14px] leading-[20px] font-medium text-ink">
+              <Upload className="h-4 w-4 text-secondary" />
+              Upload a filing
+            </span>
+            <span className="mt-1 text-[12px] leading-[16px] text-secondary">
+              PDF up to 50 MB
+            </span>
+          </label>
+
+          {uploadError && (
+            <p
+              role="alert"
+              className="rounded-[6px] border border-danger-border bg-danger-bg px-3 py-2 text-[12px] leading-[16px] text-danger"
+            >
+              {uploadError}
+            </p>
+          )}
+        </section>
+
+        <section aria-label="Uploaded filings" className="space-y-2">
+          <div className="flex items-center justify-between">
+            <h2 className="text-[16px] leading-[24px] font-semibold text-ink">Filings</h2>
+            <span className="text-[12px] leading-[16px] tabular-nums text-secondary">
+              {documents.length} {documents.length === 1 ? 'file' : 'files'}
+            </span>
+          </div>
+
+          {documents.length === 0 ? (
+            <p className="text-[12px] leading-[16px] text-secondary">
+              No filings uploaded yet.
+            </p>
+          ) : (
+            <ul className="space-y-1">
+              {documents.map((doc) => {
+                const isSelected = doc.documentId === activeDocId
+                return (
+                  <li key={doc.documentId}>
+                    <button
+                      type="button"
+                      onClick={() => handleSelectDocument(doc)}
+                      className={
+                        'touch-control flex h-9 w-full items-center gap-2 rounded-[6px] px-2 text-left text-[14px] leading-[20px] transition-colors duration-150 ' +
+                        'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ' +
+                        (isSelected
+                          ? 'bg-accent-tint font-medium text-accent'
+                          : 'text-ink hover:bg-subtle')
+                      }
+                      title={doc.fileName}
+                    >
+                      <FileText
+                        className={
+                          'h-4 w-4 shrink-0 ' +
+                          (isSelected ? 'text-accent' : 'text-secondary')
+                        }
+                      />
+                      <span className="min-w-0 flex-1 truncate">{doc.fileName}</span>
+                      <span className="shrink-0 text-[12px] leading-[16px] tabular-nums text-secondary">
+                        {doc.pageCount}p
+                      </span>
+                    </button>
+                  </li>
+                )
+              })}
+            </ul>
+          )}
+        </section>
+
+        <section aria-label="Ingestion status" className="space-y-2">
+          <h2 className="text-[16px] leading-[24px] font-semibold text-ink">Ingestion</h2>
+          <IngestionTicker statuses={ingestionStatuses} />
+        </section>
+      </div>
+
+      <footer className="space-y-2 border-t border-border pt-4">
+        <div className="flex items-center gap-2 text-[14px] leading-[20px] font-medium text-ink">
+          <User className="h-4 w-4 shrink-0 text-secondary" />
+          <span>Audit desk</span>
+        </div>
+        <div className="flex items-start gap-2 text-[12px] leading-[16px] text-secondary">
+          <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-secondary" />
+          <span>Audit trail active for all queries and cited sources.</span>
+        </div>
+      </footer>
+    </div>
+  )
+
+  return (
+    <div className="flex h-screen w-screen flex-col overflow-hidden bg-page text-ink">
+      <header className="flex h-14 shrink-0 items-center justify-between border-b border-border bg-panel px-6">
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={() => setIsSidebarOpen(true)}
+            className="touch-control inline-flex h-9 items-center gap-2 rounded-[6px] border border-border bg-panel px-[14px] text-[14px] leading-[20px] font-medium text-ink transition-colors duration-150 hover:bg-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent md:hidden"
+            aria-label="Open filings sidebar"
+          >
+            <Menu className="h-4 w-4" />
+            Filings
+          </button>
+
+          <div className="flex items-center gap-2">
+            <svg
+              className="h-5 w-5 shrink-0"
+              viewBox="0 0 24 24"
+              fill="none"
+              aria-hidden="true"
+            >
+              <rect
+                x="1"
+                y="1"
+                width="22"
+                height="22"
+                rx="4"
+                fill="#FFFFFF"
+                stroke="#DDE3EC"
+                strokeWidth="1.5"
+              />
+              <path
+                d="M12 5.5L17.5 18H15L13.8 15.2H10.2L9 18H6.5L12 5.5ZM10.95 13.1H13.05L12 10.55L10.95 13.1Z"
+                fill="#172033"
+              />
+            </svg>
+            <h1 className="text-[20px] leading-[28px] font-semibold tracking-tight text-ink">
+              Axiom
+            </h1>
           </div>
         </div>
+
+        <button
+          type="button"
+          onClick={() => setIsSourceOpen(true)}
+          className="touch-control inline-flex h-9 items-center gap-2 rounded-[6px] border border-border bg-panel px-[14px] text-[14px] leading-[20px] font-medium text-ink transition-colors duration-150 hover:bg-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent min-[1200px]:hidden"
+        >
+          <PanelRight className="h-4 w-4 text-secondary" />
+          Source
+        </button>
       </header>
 
-      <IngestionTicker statuses={ingestionStatuses} />
-
-      <div className="flex min-h-0 flex-1 flex-col md:flex-row">
-        <div className="h-1/2 w-full md:h-full md:w-[42%] md:min-w-[380px]">
-          <AuditConsole
-            messages={messages}
-            activeCitationId={activeCitation?.citationId ?? null}
-            onSelectCitation={handleSelectCitation}
-            onSubmitQuery={handleSubmitQuery}
-            onUploadClick={handleUploadClick}
-            chunkCount={chunkCount}
-            documentCount={documents.length}
-            isQuerying={isQuerying}
+      <div className="relative flex min-h-0 flex-1 overflow-hidden">
+        {isSidebarOpen && (
+          <div
+            className="fixed inset-0 z-30 bg-secondary/20 transition-opacity duration-150 md:hidden"
+            onClick={() => setIsSidebarOpen(false)}
+            aria-hidden="true"
           />
-        </div>
-        <div className="h-1/2 w-full flex-1 md:h-full md:w-[58%]">
+        )}
+
+        <aside
+          className={
+            'fixed inset-y-0 left-0 z-40 w-64 shrink-0 border-r border-border bg-panel p-4 transition-transform duration-200 ease-out md:static md:translate-x-0 ' +
+            (isSidebarOpen ? 'translate-x-0' : '-translate-x-full')
+          }
+          aria-label="Filings and ingestion sidebar"
+        >
+          {sidebarContent}
+        </aside>
+
+        <main className="min-w-0 flex-1 overflow-y-auto bg-page p-8">
+          <div className="mx-auto w-full max-w-[720px]">
+            <AuditConsole
+              messages={messages}
+              activeCitationId={activeCitation?.citationId ?? null}
+              onSelectCitation={handleSelectCitation}
+              onSubmitQuery={handleSubmitQuery}
+              onUploadClick={handleUploadClick}
+              chunkCount={chunkCount}
+              documentCount={documents.length}
+              isQuerying={isQuerying}
+            />
+          </div>
+        </main>
+
+        {isSourceOpen && (
+          <div
+            className="fixed inset-0 z-30 bg-secondary/20 transition-opacity duration-150 min-[1200px]:hidden"
+            onClick={() => setIsSourceOpen(false)}
+            aria-hidden="true"
+          />
+        )}
+
+        <aside
+          className={
+            'fixed inset-y-0 right-0 z-40 w-full max-w-[400px] shrink-0 overflow-y-auto border-l border-border bg-panel p-6 transition-transform duration-200 ease-out min-[1200px]:static min-[1200px]:w-[400px] min-[1200px]:translate-x-0 ' +
+            (isSourceOpen ? 'translate-x-0' : 'translate-x-full')
+          }
+          aria-label="Source document inspector"
+        >
+          <div className="mb-4 flex items-center justify-between min-[1200px]:hidden">
+            <h2 className="text-[16px] leading-[24px] font-semibold text-ink">
+              Source document
+            </h2>
+            <button
+              type="button"
+              onClick={() => setIsSourceOpen(false)}
+              className="touch-control inline-flex h-9 items-center gap-2 rounded-[6px] border border-border bg-panel px-[14px] text-[14px] leading-[20px] font-medium text-ink transition-colors duration-150 hover:bg-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+            >
+              <X className="h-4 w-4" />
+              Close
+            </button>
+          </div>
           <DocumentInspector
             document={selectedDocument}
             citation={activeCitation}
             currentPage={currentPage}
             onPageChange={setCurrentPage}
           />
-        </div>
+        </aside>
       </div>
-
-      {isDragging && (
-        <div className="animate-axiom-fade-in pointer-events-none fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 backdrop-blur-sm">
-          <div className="animate-axiom-scale-in flex flex-col items-center gap-2 rounded-2xl border border-dashed border-emerald-400/60 bg-slate-900/90 px-10 py-8 text-center shadow-2xl">
-            <UploadCloud className="h-8 w-8 text-emerald-400" />
-            <p className="text-sm font-semibold text-slate-100">Drop PDF filing to ingest</p>
-            <p className="font-mono text-[11px] text-slate-400">
-              Chunked &amp; indexed locally into ChromaDB
-            </p>
-          </div>
-        </div>
-      )}
     </div>
   )
 }

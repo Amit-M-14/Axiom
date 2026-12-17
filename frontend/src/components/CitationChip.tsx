@@ -1,4 +1,4 @@
-import { FileCheck2, ShieldQuestion } from 'lucide-react'
+import { FileText, HelpCircle } from 'lucide-react'
 import type { Citation } from '../types/audit'
 
 interface CitationChipProps {
@@ -12,33 +12,26 @@ export default function CitationChip({ citation, isActive, onSelect }: CitationC
     <button
       type="button"
       onClick={() => onSelect(citation)}
+      aria-pressed={isActive}
       className={
-        'group flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[11px] font-medium ' +
-        'transition-all duration-200 ease-out hover:-translate-y-px active:scale-[0.98] ' +
+        'touch-control inline-flex h-[22px] items-center gap-2 rounded-[4px] border px-2 text-[12px] leading-[16px] transition-colors duration-150 ' +
+        'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ' +
         (isActive
-          ? 'border-emerald-500/70 bg-emerald-500/12 text-emerald-300 shadow-[0_0_16px_-4px_rgba(16,185,129,0.35)] ring-1 ring-emerald-500/25'
-          : 'border-white/[0.08] bg-slate-900/80 text-slate-400 hover:border-white/20 hover:bg-slate-800/80 hover:text-slate-200')
+          ? 'border-accent bg-accent font-medium text-white'
+          : 'border-border bg-panel font-normal text-accent hover:border-accent hover:bg-accent-tint')
       }
       title={citation.excerpt}
     >
       {citation.verified ? (
-        <FileCheck2
-          className={
-            'h-3 w-3 transition-colors duration-200 ' +
-            (isActive ? 'text-emerald-400' : 'text-emerald-500/70 group-hover:text-emerald-400')
-          }
-        />
+        <FileText className="h-4 w-4 shrink-0" />
       ) : (
-        <ShieldQuestion className="h-3 w-3 text-amber-400" />
+        <HelpCircle className="h-4 w-4 shrink-0" />
       )}
-      <span className="max-w-[150px] truncate font-mono">{citation.fileName}</span>
-      <span className="font-mono text-[10px] text-slate-500">p.{citation.page}</span>
-      <span
-        className={
-          'rounded px-1 py-0.5 font-mono text-[10px] tabular-nums transition-colors duration-200 ' +
-          (isActive ? 'bg-emerald-500/20 text-emerald-300' : 'bg-white/[0.04] text-slate-500')
-        }
-      >
+      <span className="max-w-[160px] truncate">{citation.fileName}</span>
+      <span className={isActive ? 'tabular-nums text-white/90' : 'tabular-nums text-secondary'}>
+        p. {citation.page}
+      </span>
+      <span className={isActive ? 'tabular-nums text-white/90' : 'tabular-nums text-secondary'}>
         {Math.round(citation.confidence * 100)}%
       </span>
     </button>
