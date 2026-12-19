@@ -27,14 +27,12 @@ def ingest_pdf(pdf_path: str):
     if not api_key:
         raise ValueError("Missing OPENROUTER_API_KEY or OPENAI_API_KEY in engine/.env")
 
-    # Load the PDF with page number attached
     loader = PyPDFLoader(pdf_path)
     raw_pages = loader.load()
     if not raw_pages:
         raise ValueError(f"No pages found in PDF: {os.path.basename(pdf_path)}")
     print(f"[INGEST]: Loaded {len(raw_pages)} pages from {os.path.basename(pdf_path)}", flush=True)
 
-    # Chunk with overlap to preserve cross-boundary context
     text_splitter = RecursiveCharacterTextSplitter(
         chunk_size=800,
         chunk_overlap=100,
@@ -48,7 +46,6 @@ def ingest_pdf(pdf_path: str):
         )
     print(f"[INGEST]: Split into {len(chunks)} contextual chunks", flush=True)
 
-    # Setup persistent Chroma client
     client = chromadb.PersistentClient(path=CHROMA_PERSIST_DIR)
     collection = client.get_or_create_collection(
         name=COLLECTION_NAME,
@@ -74,7 +71,6 @@ def ingest_pdf(pdf_path: str):
 
     embeddings = embedding_model.embed_documents(documents_text)
 
-    # Upsert in batches to stay well within Chroma SQLite parameter limits on large filings
     batch_size = 500
     for start in range(0, len(chunks), batch_size):
         end = start + batch_size

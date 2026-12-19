@@ -48,10 +48,8 @@ def query_rag(user_query: str, top_k: int = 4):
             "citations": [],
         }
 
-    # 1. Embed query vector
     query_vector = embedding_model.embed_query(user_query)
 
-    # 2. Retrieve nearest chunks from ChromaDB
     n_results = min(top_k, collection.count())
     results = collection.query(
         query_embeddings=[query_vector],
@@ -69,7 +67,6 @@ def query_rag(user_query: str, top_k: int = 4):
             "citations": [],
         }
 
-    # 3. Format structured context
     context_blocks = []
     for doc, meta in zip(retrieved_docs, retrieved_metas):
         source = meta.get("source", "filing.pdf")
@@ -89,7 +86,6 @@ def query_rag(user_query: str, top_k: int = 4):
 
     user_content = f"Context:\n{formatted_context}\n\nQuery: {user_query}"
 
-    # 4. Generate audited completion
     response = client.chat.completions.create(
         model="openai/gpt-4o-mini",
         messages=[
