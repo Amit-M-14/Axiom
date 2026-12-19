@@ -13,11 +13,9 @@ function cleanupFile(filePath: string) {
       fs.unlinkSync(filePath);
     }
   } catch {
-    // Ignore cleanup errors
   }
 }
 
-// Upload & Ingest PDF documents
 export const uploadandIngest = async (req: Request, res: Response) => {
   try {
     if (!req.file) {
@@ -90,8 +88,6 @@ export const uploadandIngest = async (req: Request, res: Response) => {
   }
 };
 
-// Serve the raw PDF bytes for a previously ingested filing, so the
-// frontend can render the actual page a citation points to.
 export const serveDocumentFile = (req: Request, res: Response) => {
   const rawFilename = Array.isArray(req.params.filename)
     ? req.params.filename[0]
@@ -127,7 +123,6 @@ export const serveDocumentFile = (req: Request, res: Response) => {
   res.sendFile(targetPath);
 };
 
-// Query Audited Financial Filing RAG Pipeline
 export const queryDocument = async (req: Request, res: Response) => {
   try {
     const { query } = req.body as { query?: unknown };

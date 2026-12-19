@@ -6,7 +6,6 @@ import { uploadandIngest, queryDocument, serveDocumentFile } from "../controller
 
 const router = Router();
 
-// Ensure the uploads directory exists
 const uploadsDir = path.join(__dirname, "../../uploads");
 if (!fs.existsSync(uploadsDir)) {
   fs.mkdirSync(uploadsDir, { recursive: true });
@@ -18,7 +17,6 @@ function sanitizeFilename(originalName: string): string {
   return cleaned.toLowerCase().endsWith(".pdf") ? cleaned : `${cleaned || "filing"}.pdf`;
 }
 
-// Multer storage configuration
 const storage = multer.diskStorage({
   destination: (_req, _file, cb) => {
     cb(null, uploadsDir);
@@ -31,7 +29,7 @@ const storage = multer.diskStorage({
 
 const upload = multer({
   storage,
-  limits: { fileSize: 50 * 1024 * 1024 }, // Limit file size to 50MB
+  limits: { fileSize: 50 * 1024 * 1024 }, 
   fileFilter: (_req, file, cb) => {
     const isPdfMime = file.mimetype === "application/pdf";
     const isPdfExt = path.extname(file.originalname).toLowerCase() === ".pdf";
