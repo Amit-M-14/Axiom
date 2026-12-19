@@ -1,0 +1,8 @@
+node_modules
+**/node_modules
+.env
+**/.env
+frontend
+engine/chroma_db
+engine/__pycache__
+.git

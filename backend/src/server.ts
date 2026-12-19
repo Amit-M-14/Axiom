@@ -12,10 +12,8 @@ const PORT = process.env.PORT || 5000;
 app.use(cors({ origin: process.env.CLIENT_URL || "http://localhost:5173" }));
 app.use(express.json({ limit: "1mb" }));
 
-// Mount document and RAG routes
 app.use("/api/documents", documentRoutes);
 
-// Health check endpoint
 app.get("/health", (_req, res) => {
   res.status(200).json({ status: "ok", service: "Axiom API Gateway" });
 });
@@ -24,7 +22,6 @@ app.get("/", (_req, res) => {
   res.status(200).send("Axiom API Gateway Live & Running");
 });
 
-// Unified JSON error handler (handles Multer upload validation & unexpected errors)
 app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
   if (err instanceof multer.MulterError) {
     const status = err.code === "LIMIT_FILE_SIZE" ? 413 : 400;
